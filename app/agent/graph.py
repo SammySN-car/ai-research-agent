@@ -21,6 +21,7 @@ from app.rag.retrieval import retrieve_and_format
 
 # ── State Definition ──────────────────────────────────
 class AgentState(TypedDict):
+    """Defines a structure for holding the state of an agent. This structure contains a list of messages, a string for context, and a list of tools that have been used. The messages field is annotated with add_messages."""
     messages: Annotated[list, add_messages]
     context: str
     tools_used: list[str]
