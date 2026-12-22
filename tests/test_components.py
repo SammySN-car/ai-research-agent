@@ -1,7 +1,5 @@
 """Component tests for the AI Research Agent."""
 
-import pytest
-
 
 def test_embedding_dimensions():
     """Verify embedding output has correct dimensions."""
