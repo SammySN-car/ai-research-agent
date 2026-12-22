@@ -1,8 +1,6 @@
 """Embedding engine using sentence-transformers."""
 
 import numpy as np
-import torch
-from sentence_transformers import SentenceTransformer
 
 from app.config import EMBEDDING_DIM, EMBEDDING_MODEL
 
@@ -11,8 +9,19 @@ class EmbeddingEngine:
     """Generates text embeddings using a local sentence-transformer model."""
 
     def __init__(self):
+        # Imported here so tests can substitute a fake model without loading torch.
+        import torch
+        from sentence_transformers import SentenceTransformer
+
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = SentenceTransformer(EMBEDDING_MODEL, device=self.device)
+        model_dim = self.model.get_sentence_embedding_dimension()
+        if model_dim != EMBEDDING_DIM:
+            raise ValueError(
+                f"EMBEDDING_MODEL {EMBEDDING_MODEL!r} produces {model_dim}-dim vectors, but the "
+                f"chunks.embedding column is VECTOR({EMBEDDING_DIM}); pick a {EMBEDDING_DIM}-dim "
+                "model or migrate the schema"
+            )
         self.dim = EMBEDDING_DIM
 
     def embed_text(self, text: str) -> list[float]:
