@@ -56,7 +56,9 @@ def list_documents(
     client = get_supabase_client()
     query = client.table("documents").select("*").order("created_at", desc=True)
     if search:
-        query = query.ilike("filename", f"%{search}%")
+        # Escape LIKE wildcards so a search for "_" or "%" is literal, not match-all.
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.ilike("filename", f"%{escaped}%")
     if limit is not None:
         query = query.range(offset, offset + limit - 1)
     response = query.execute()

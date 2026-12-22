@@ -22,8 +22,8 @@ def format_context(results: list[dict]) -> str:
 
     context_parts = []
     for i, chunk in enumerate(results, 1):
-        similarity = chunk.get("similarity", 0)
-        source = chunk.get("metadata", {}).get("source", "unknown")
+        similarity = chunk.get("similarity") or 0
+        source = (chunk.get("metadata") or {}).get("source", "unknown")
         context_parts.append(
             f"[Source {i} — {source}] (similarity: {similarity:.2f})\n"
             f"{chunk['content']}"

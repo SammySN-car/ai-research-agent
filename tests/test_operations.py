@@ -122,3 +122,17 @@ def test_tool_node_reports_unknown_and_failing_tools_instead_of_raising(monkeypa
     assert "unknown tool 'web_search'" in out[0].content
     assert "supabase timeout" in out[1].content
     assert out[2].content == "42"
+
+
+def test_list_documents_search_treats_like_wildcards_literally(fake_client):
+    q = _query(fake_client)
+    q.execute.return_value.data = []
+    ops.list_documents(search="100%_v2")
+    q.ilike.assert_called_once_with("filename", "%100\\%\\_v2%")
+
+
+def test_format_context_tolerates_null_metadata_and_similarity():
+    from app.rag.retrieval import format_context
+
+    out = format_context([{"content": "body", "metadata": None, "similarity": None}])
+    assert "[Source 1 — unknown] (similarity: 0.00)" in out
