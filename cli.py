@@ -32,7 +32,7 @@ def main():
                 print(f"Ingesting: {path}...")
                 try:
                     doc = ingest_document(path)
-                    print(f"[SUCCESS] Ingested {doc['filename']} ({doc['chunk_count']} chunks) into Supabase pgvector!")
+                    print(f"[SUCCESS] Ingested {doc['filename']} ({doc['chunk_count']} chunks)")
                 except Exception as e:
                     print(f"[ERROR] Ingestion failed: {e}")
                 continue

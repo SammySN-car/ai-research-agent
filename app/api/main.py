@@ -84,13 +84,16 @@ async def upload_document(file: UploadFile = File(...)):
 
     suffix = Path(filename).suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
-        raise HTTPException(status_code=400, detail=f"Unsupported file type '{suffix}'. Allowed: {ALLOWED_SUFFIXES}")
+        allowed = ", ".join(sorted(ALLOWED_SUFFIXES))
+        raise HTTPException(status_code=400, detail=f"Unsupported file type '{suffix}'. Allowed: {allowed}")
 
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
     if len(content) > config.MAX_UPLOAD_MB * 1024 * 1024:
-        raise HTTPException(status_code=413, detail=f"File exceeds the {config.MAX_UPLOAD_MB:g} MB upload limit")
+        raise HTTPException(
+            status_code=413, detail=f"File exceeds the {config.MAX_UPLOAD_MB:g} MB upload limit"
+        )
 
     # Stage under a per-request directory so concurrent uploads of the same
     # filename cannot overwrite each other mid-ingestion; the copy is only
@@ -105,9 +108,9 @@ async def upload_document(file: UploadFile = File(...)):
         # requests are still served while a large PDF is ingested.
         doc = await run_in_threadpool(ingest_document, str(file_path), filename)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ingestion failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Ingestion failed: {e}") from e
     finally:
         shutil.rmtree(staging_dir, ignore_errors=True)
 
@@ -188,7 +191,7 @@ def remove_document(doc_id: UUID):
     try:
         deleted = delete_document(str(doc_id))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Delete failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Delete failed: {e}") from e
     if not deleted:
         raise HTTPException(status_code=404, detail="Document not found")
     return {"message": "Document deleted successfully"}
