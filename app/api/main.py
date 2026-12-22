@@ -1,10 +1,13 @@
 """FastAPI REST API for the AI Research Agent."""
 
+import logging
+import shutil
 import time
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
@@ -21,6 +24,7 @@ from app.db.operations import (
 )
 from app.rag.ingestion import ingest_document
 
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="AI Research Agent",
@@ -33,7 +37,10 @@ ALLOWED_SUFFIXES = {".pdf", ".txt", ".md"}
 
 class QuestionRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=4000, description="The research question to answer")
-    thread_id: str | None = Field(default=None, max_length=128, description="Optional conversation thread ID for memory")
+    thread_id: str | None = Field(
+        default=None, max_length=128,
+        description="Conversation thread ID for memory; omit to start a new thread",
+    )
 
 
 class AnswerResponse(BaseModel):
@@ -41,6 +48,7 @@ class AnswerResponse(BaseModel):
     sources: list[dict]
     tools_used: list[str]
     latency_ms: int
+    thread_id: str
 
 
 class UploadResponse(BaseModel):
@@ -84,13 +92,24 @@ async def upload_document(file: UploadFile = File(...)):
     if len(content) > config.MAX_UPLOAD_MB * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"File exceeds the {config.MAX_UPLOAD_MB:g} MB upload limit")
 
-    file_path = UPLOAD_DIR / filename
+    # Stage under a per-request directory so concurrent uploads of the same
+    # filename cannot overwrite each other mid-ingestion; the copy is only
+    # needed until its chunks are stored.
+    staging_dir = UPLOAD_DIR / uuid4().hex
+    staging_dir.mkdir(parents=True)
+    file_path = staging_dir / filename
     file_path.write_bytes(content)
 
     try:
-        doc = ingest_document(str(file_path))
+        # Parsing and embedding are CPU-bound; off the event loop so other
+        # requests are still served while a large PDF is ingested.
+        doc = await run_in_threadpool(ingest_document, str(file_path), filename)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {e}")
+    finally:
+        shutil.rmtree(staging_dir, ignore_errors=True)
 
     return UploadResponse(
         message="Document uploaded and ingested successfully",
@@ -105,7 +124,9 @@ def ask_question(request: QuestionRequest):
     """Ask a research question. The agent retrieves context, uses tools, and answers."""
     start = time.time()
     agent = get_agent()
-    thread_id = request.thread_id or "default"
+    # A shared fallback id would put every caller that omits thread_id into
+    # one conversation, leaking earlier questions and answers between them.
+    thread_id = request.thread_id or uuid4().hex
     run_config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
 
     result = agent.invoke({
@@ -120,19 +141,25 @@ def ask_question(request: QuestionRequest):
     sources = result.get("sources", [])
     tools_used = result.get("tools_used", [])
 
-    save_query(
-        question=request.question,
-        answer=answer,
-        sources=sources,
-        tools_used=tools_used,
-        latency_ms=latency_ms,
-    )
+    try:
+        save_query(
+            question=request.question,
+            answer=answer,
+            sources=sources,
+            tools_used=tools_used,
+            latency_ms=latency_ms,
+        )
+    except Exception:
+        # Logging is best-effort: a history-table hiccup must not discard an
+        # answer the user already paid LLM latency and tokens for.
+        logger.exception("Failed to log query to the queries table")
 
     return AnswerResponse(
         answer=answer,
         sources=sources,
         tools_used=tools_used,
         latency_ms=latency_ms,
+        thread_id=thread_id,
     )
 
 
