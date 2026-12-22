@@ -66,3 +66,10 @@ CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks
     USING ivfflat (embedding vector_cosine_ops)
     WITH (lists = 100);
+
+-- Supports the cascade delete and per-document chunk lookups.
+CREATE INDEX IF NOT EXISTS chunks_document_id_idx ON chunks (document_id);
+
+-- /documents and /queries list newest first.
+CREATE INDEX IF NOT EXISTS documents_created_at_idx ON documents (created_at DESC);
+CREATE INDEX IF NOT EXISTS queries_created_at_idx ON queries (created_at DESC);
