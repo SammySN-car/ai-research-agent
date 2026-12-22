@@ -1,7 +1,7 @@
 -- Enable pgvector extension for vector operations
 CREATE EXTENSION IF NOT EXISTS vector;
 
--- ── Documents Table ──────────────────────────────────
+-- Documents
 CREATE TABLE IF NOT EXISTS documents (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     filename    TEXT NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS documents (
     created_at  TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ── Chunks Table (with vector embeddings) ────────────
+-- Chunks with vector embeddings
 CREATE TABLE IF NOT EXISTS chunks (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     created_at  TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ── Queries Table (logging) ──────────────────────────
+-- Query log
 CREATE TABLE IF NOT EXISTS queries (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     question    TEXT NOT NULL,
@@ -34,7 +34,6 @@ CREATE TABLE IF NOT EXISTS queries (
     created_at  TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ── Vector Similarity Search Function ────────────────
 -- Called via Supabase RPC: supabase.rpc("match_documents", {...})
 CREATE OR REPLACE FUNCTION match_documents(
     query_embedding VECTOR(384),
@@ -63,7 +62,6 @@ BEGIN
 END;
 $$;
 
--- ── Index for faster vector search ───────────────────
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks
     USING ivfflat (embedding vector_cosine_ops)

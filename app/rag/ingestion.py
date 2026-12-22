@@ -41,20 +41,11 @@ def chunk_text(text: str) -> list[str]:
 
 def ingest_document(file_path: str) -> dict:
     """Full ingestion pipeline: parse → chunk → embed → store."""
-
     path = Path(file_path)
-
-    # 1. Parse
     text = parse_file(file_path)
-
-    # 2. Chunk
     chunks = chunk_text(text)
+    embeddings = get_embedding_engine().embed_batch(chunks)
 
-    # 3. Embed
-    engine = get_embedding_engine()
-    embeddings = engine.embed_batch(chunks)
-
-    # 4. Store document record
     doc = create_document(
         filename=path.name,
         file_type=path.suffix.lstrip("."),
@@ -62,7 +53,6 @@ def ingest_document(file_path: str) -> dict:
         chunk_count=len(chunks),
     )
 
-    # 5. Store chunks with embeddings
     chunk_records = [
         {
             "chunk_index": i,

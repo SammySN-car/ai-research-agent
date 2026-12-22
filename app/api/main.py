@@ -5,7 +5,7 @@ import time
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.agent.graph import get_agent
 from app.config import UPLOAD_DIR
@@ -20,7 +20,6 @@ app = FastAPI(
 )
 
 
-# ── Request / Response Models ─────────────────────────
 class QuestionRequest(BaseModel):
     question: str = Field(..., min_length=1, description="The research question to answer")
     thread_id: str | None = Field(default=None, description="Optional conversation thread ID for memory")
@@ -32,8 +31,6 @@ class AnswerResponse(BaseModel):
     tools_used: list[str]
     latency_ms: int
 
-    model_config = ConfigDict(from_attributes=True)
-
 
 class UploadResponse(BaseModel):
     message: str
@@ -41,10 +38,7 @@ class UploadResponse(BaseModel):
     filename: str
     chunk_count: int
 
-    model_config = ConfigDict(from_attributes=True)
 
-
-# ── Endpoints ─────────────────────────────────────────
 @app.get("/")
 def root():
     """Health check endpoint."""
@@ -61,13 +55,12 @@ async def upload_document(file: UploadFile = File(...)):
     suffix = "." + file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
 
     if suffix not in allowed:
-        raise HTTPException(status_code=400, detail=f"Unsupported file type '{suffix}'. Allowed: {allowed}",)
+        raise HTTPException(status_code=400, detail=f"Unsupported file type '{suffix}'. Allowed: {allowed}")
 
     file_path = UPLOAD_DIR / file.filename
     content = await file.read()
     file_path.write_bytes(content)
 
-    
     try:
         doc = ingest_document(str(file_path))
     except Exception as e:
@@ -81,11 +74,9 @@ async def upload_document(file: UploadFile = File(...)):
     )
 
 
-
 @app.post("/ask", response_model=AnswerResponse)
 def ask_question(request: QuestionRequest):
     """Ask a research question. The agent retrieves context, uses tools, and answers."""
-
     start = time.time()
     agent = get_agent()
     thread_id = request.thread_id or "default"
@@ -97,12 +88,10 @@ def ask_question(request: QuestionRequest):
         "tools_used": [],
     }, config=config)
 
-    
     latency_ms = int((time.time() - start) * 1000)
     answer = result["messages"][-1].content
     tools_used = result.get("tools_used", [])
 
-    # Log the query
     save_query(
         question=request.question,
         answer=answer,

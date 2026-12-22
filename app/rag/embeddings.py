@@ -11,7 +11,6 @@ class EmbeddingEngine:
     """Generates text embeddings using a local sentence-transformer model."""
 
     def __init__(self):
-        """Initialize the embedding engine."""
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = SentenceTransformer(EMBEDDING_MODEL, device=self.device)
         self.dim = EMBEDDING_DIM
@@ -34,7 +33,7 @@ class EmbeddingEngine:
         """Compute cosine similarity between two normalized vectors (dot product)."""
         return float(np.dot(a, b))
 
-# ── Singleton pattern ─────────────────────────────────
+
 _engine: EmbeddingEngine | None = None
 
 

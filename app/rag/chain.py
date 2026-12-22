@@ -2,15 +2,8 @@
 
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
-
-from app.config import (
-    LLM_MODEL,
-    OPENROUTER_API_KEY,
-    OPENROUTER_BASE_URL,
-    TEMPERATURE,
-)
+from app.config import OPENROUTER_API_KEY
+from app.llm import build_llm
 from app.rag.retrieval import retrieve_and_format
 
 RAG_SYSTEM_PROMPT = """\
@@ -27,24 +20,12 @@ def create_rag_chain():
     if OPENROUTER_API_KEY is None:
         raise ValueError("OPENROUTER_API_KEY must be configured")
 
-    llm = ChatOpenAI(
-        model=LLM_MODEL,
-        temperature=TEMPERATURE,
-        api_key=SecretStr(OPENROUTER_API_KEY),
-        base_url=OPENROUTER_BASE_URL,
-        default_headers={
-            "HTTP-Referer": "http://localhost:8000",
-            "X-Title": "AI Research Agent",
-        },
-    )
-
     prompt = ChatPromptTemplate.from_messages([
         ("system", RAG_SYSTEM_PROMPT),
         ("human", "{question}"),
     ])
 
-    chain = prompt | llm | StrOutputParser()
-    return chain
+    return prompt | build_llm() | StrOutputParser()
 
 
 def rag_chain(question: str) -> dict:
