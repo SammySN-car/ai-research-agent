@@ -14,7 +14,7 @@ from app.rag.retrieval import retrieve_and_format
 _TOOLS_BY_NAME = {t.name: t for t in TOOLS}
 
 class AgentState(TypedDict):
-    """Defines a structure for holding the state of an agent. This structure contains a list of messages, a string for context, and a list of tools that have been used. The messages field is annotated with add_messages."""
+    """Graph state: chat history (appended via add_messages), retrieved context/sources, tools called."""
     messages: Annotated[list, add_messages]
     context: str
     sources: list[dict]
