@@ -179,6 +179,9 @@ CHUNK_SIZE=500
 CHUNK_OVERLAP=50
 TOP_K=5
 SIMILARITY_THRESHOLD=0.3
+
+# Optional: maximum upload size in MB (default 20)
+MAX_UPLOAD_MB=20
 ```
 
 ---
@@ -210,6 +213,26 @@ uvicorn app.api.main:app --reload --host 0.0.0.0 --port 8000
 - API Base URL: `http://localhost:8000`
 - Interactive Swagger UI: `http://localhost:8000/docs`
 - Alternative ReDoc: `http://localhost:8000/redoc`
+
+### Endpoints
+
+| Method | Path | Notes |
+| :--- | :--- | :--- |
+| `GET` | `/health` | `status: ok/degraded` plus whether the LLM key and Supabase credentials are set |
+| `POST` | `/upload` | Multipart `file` (PDF/TXT/MD). Empty files → 400, files over `MAX_UPLOAD_MB` → 413 |
+| `POST` | `/ask` | `{"question": "...", "thread_id": "optional"}`; response includes retrieved `sources` |
+| `GET` | `/documents` | Newest first. Optional `limit` (1-100), `offset`, `search` (filename substring) |
+| `GET` | `/documents/{id}` | Single document, 404 if unknown |
+| `DELETE` | `/documents/{id}` | Deletes the document and its chunks, 404 if unknown |
+| `GET` | `/queries` | Query history logged by `/ask`; `limit` (default 20, max 100), `offset` |
+
+Re-run `app/db/schema.sql` on existing databases to pick up the new indexes (all statements are idempotent).
+
+Run the test suite (Supabase and the LLM are mocked; the embedding tests download the local model on first run):
+
+```bash
+python -m pytest -q
+```
 
 ---
 
