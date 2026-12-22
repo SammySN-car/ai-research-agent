@@ -27,3 +27,5 @@ SIMILARITY_THRESHOLD = float(os.getenv("SIMILARITY_THRESHOLD", "0.3"))
 
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-4o-mini")
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.1"))
+
+MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "20"))

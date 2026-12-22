@@ -49,16 +49,30 @@ def search_chunks(
     ).execute()
     return cast(list[dict], response.data)
 
-def list_documents() -> list[dict]:
-    """List all documents in the database."""
+def list_documents(
+    limit: int | None = None, offset: int = 0, search: str | None = None,
+) -> list[dict]:
+    """List documents, newest first, optionally filtered by filename substring and paginated."""
     client = get_supabase_client()
-    response = client.table("documents").select("*").execute()
+    query = client.table("documents").select("*").order("created_at", desc=True)
+    if search:
+        query = query.ilike("filename", f"%{search}%")
+    if limit is not None:
+        query = query.range(offset, offset + limit - 1)
+    response = query.execute()
     return cast(list[dict], response.data)
 
-def delete_document(doc_id: str) -> None:
-    """Delete a document and its chunks (cascading)."""
+def get_document(doc_id: str) -> dict | None:
+    """Return a single document record, or None if it does not exist."""
     client = get_supabase_client()
-    client.table("documents").delete().eq("id", doc_id).execute()
+    response = client.table("documents").select("*").eq("id", doc_id).limit(1).execute()
+    return cast(dict[str, Any], response.data[0]) if response.data else None
+
+def delete_document(doc_id: str) -> bool:
+    """Delete a document and its chunks (cascading). Returns False if nothing matched."""
+    client = get_supabase_client()
+    response = client.table("documents").delete().eq("id", doc_id).execute()
+    return bool(response.data)
 
 def save_query(
     question: str, answer: str, sources: list[dict], tools_used: list[str], latency_ms: int,
@@ -73,3 +87,15 @@ def save_query(
         "latency_ms": latency_ms,
     }).execute()
     return cast(dict[str, Any], result.data[0])
+
+def list_queries(limit: int = 20, offset: int = 0) -> list[dict]:
+    """Return logged queries, newest first."""
+    client = get_supabase_client()
+    response = (
+        client.table("queries")
+        .select("*")
+        .order("created_at", desc=True)
+        .range(offset, offset + limit - 1)
+        .execute()
+    )
+    return cast(list[dict], response.data)

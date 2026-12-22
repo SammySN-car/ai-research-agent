@@ -15,6 +15,7 @@ from app.rag.retrieval import retrieve_and_format
 class AgentState(TypedDict):
     messages: Annotated[list, add_messages]
     context: str
+    sources: list[dict]
     tools_used: list[str]
 
 
@@ -22,8 +23,8 @@ def retrieve_node(state: AgentState) -> dict:
     """Retrieve relevant document chunks for the user's question."""
     last_message = state["messages"][-1]
     question = last_message.content
-    context, _sources = retrieve_and_format(question)
-    return {"context": context}
+    context, sources = retrieve_and_format(question)
+    return {"context": context, "sources": sources}
 
 
 def agent_node(state: AgentState) -> dict:
