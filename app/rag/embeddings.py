@@ -15,7 +15,11 @@ class EmbeddingEngine:
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = SentenceTransformer(EMBEDDING_MODEL, device=self.device)
-        model_dim = self.model.get_sentence_embedding_dimension()
+        # Renamed in sentence-transformers 6; requirements still allow 3.x.
+        get_dim = getattr(self.model, "get_embedding_dimension", None) or (
+            self.model.get_sentence_embedding_dimension
+        )
+        model_dim = get_dim()
         if model_dim != EMBEDDING_DIM:
             raise ValueError(
                 f"EMBEDDING_MODEL {EMBEDDING_MODEL!r} produces {model_dim}-dim vectors, but the "

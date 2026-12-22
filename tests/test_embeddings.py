@@ -13,10 +13,11 @@ def _install_fake_model(monkeypatch, dim):
         def __init__(self, name, device):
             self.name, self.device = name, device
 
-        def get_sentence_embedding_dimension(self):
+        def get_embedding_dimension(self):
             return dim
 
-    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False)))
+    fake_torch = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False))
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
     monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=FakeModel))
 
 
