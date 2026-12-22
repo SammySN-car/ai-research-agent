@@ -104,3 +104,21 @@ def test_calculate_rejects_unsafe_expressions(expr):
     from app.agent.tools import calculate
 
     assert calculate.invoke({"expression": expr}).startswith("Calculation error")
+
+
+def test_tool_node_reports_unknown_and_failing_tools_instead_of_raising(monkeypatch):
+    import app.agent.graph as graph
+
+    broken = MagicMock()
+    broken.invoke.side_effect = RuntimeError("supabase timeout")
+    monkeypatch.setitem(graph._TOOLS_BY_NAME, "search_docs", broken)
+    last = MagicMock(tool_calls=[
+        {"name": "web_search", "args": {}, "id": "a"},
+        {"name": "search_docs", "args": {"query": "q"}, "id": "b"},
+        {"name": "calculate", "args": {"expression": "6 * 7"}, "id": "c"},
+    ])
+    out = graph.tool_node({"messages": [last]})["messages"]
+    assert [m.tool_call_id for m in out] == ["a", "b", "c"]
+    assert "unknown tool 'web_search'" in out[0].content
+    assert "supabase timeout" in out[1].content
+    assert out[2].content == "42"

@@ -11,6 +11,7 @@ from app.agent.tools import TOOLS
 from app.llm import build_llm
 from app.rag.retrieval import retrieve_and_format
 
+_TOOLS_BY_NAME = {t.name: t for t in TOOLS}
 
 class AgentState(TypedDict):
     messages: Annotated[list, add_messages]
@@ -53,8 +54,16 @@ def tool_node(state: AgentState) -> dict:
     tool_results = []
 
     for tool_call in last_message.tool_calls:
-        tool_fn = next(t for t in TOOLS if t.name == tool_call["name"])
-        result = tool_fn.invoke(tool_call["args"])
+        # Errors go back to the model as the tool's output so it can recover,
+        # instead of a hallucinated tool name or a failing tool aborting /ask.
+        tool_fn = _TOOLS_BY_NAME.get(tool_call["name"])
+        if tool_fn is None:
+            result = f"Error: unknown tool '{tool_call['name']}'. Available: {', '.join(_TOOLS_BY_NAME)}"
+        else:
+            try:
+                result = tool_fn.invoke(tool_call["args"])
+            except Exception as e:
+                result = f"Error running {tool_call['name']}: {e}"
         tool_results.append(
             ToolMessage(content=str(result), tool_call_id=tool_call["id"])
         )
